@@ -67,17 +67,17 @@ In regulated environments, automation must be:
 
 This evolution reflects how modern DevOps and SRE teams design systems that are not only scalable, but resilient, observable, and governable.
 
-**Why each added component exists and business benefit
+**Why each added component exists and business benefit**
 
 **Amazon EventBridge**
 
-**Why
+*Why*
 
 ✔️Infrastructure failures are events, not schedules
 
 Cron-based remediation is brittle and blind
 
-**Benefit
+*Benefit*
 
 💰Real-time, event-driven response
 
@@ -87,13 +87,13 @@ Cron-based remediation is brittle and blind
 
 **AWS Step Functions**
 
-**Why
+*Why*
 
 ✔️Complex remediation needs retries, branching, approvals, and visibility
 
 ✔️Lambdas alone become untraceable spaghetti
 
-**Benefit
+*Benefit*
 
 💰Visual, auditable workflows
 
@@ -103,13 +103,13 @@ Cron-based remediation is brittle and blind
 
 **AWS Systems Manager Automation**
 
-**Why
+*Why*
 
 ✔️SSH-based remediation is insecure and unscalable
 
 ✔️Scripts running on hosts break compliance models
 
-**Benefit
+*Benefit*
 
 💰No inbound access required
 
@@ -119,11 +119,11 @@ Cron-based remediation is brittle and blind
 
 **Tag-Based Allow-Lists**
 
-**Why
+*Why*
 
 ✔️Automation should never act on resources accidentally
 
-**Benefit
+*Benefit*
 
 💰Explicit opt-in per resource
 
@@ -133,11 +133,11 @@ Cron-based remediation is brittle and blind
 
 **Environment-Aware Controls**
 
-**Why
+*Why*
 
 ✔️Dev and prod have different risk tolerances
 
-**Benefit
+*Benefit*
 
 💰Fast iteration in dev
 
@@ -149,11 +149,11 @@ Cron-based remediation is brittle and blind
 
 **CloudTrail Lake**
 
-**Why
+*Why*
 
 ✔️Logs without queries are useless during audits
 
-**Benefit
+*Benefit*
 
 💰SQL queries answer:
 
