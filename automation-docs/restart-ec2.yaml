@@ -1,0 +1,29 @@
+description: "Finance-style auto-remediation: Start an EC2 instance and validate it reaches running state."
+schemaVersion: "0.3"
+assumeRole: "{{ AutomationAssumeRole }}"
+parameters:
+  InstanceId:
+    type: String
+    description: "EC2 Instance ID to remediate"
+  AutomationAssumeRole:
+    type: String
+    description: "IAM role ARN that Automation assumes to execute actions"
+mainSteps:
+  - name: StartInstance
+    action: aws:executeAwsApi
+    inputs:
+      Service: ec2
+      Api: StartInstances
+      InstanceIds:
+        - "{{ InstanceId }}"
+
+  - name: WaitForRunning
+    action: aws:waitForAwsResourceProperty
+    inputs:
+      Service: ec2
+      Api: DescribeInstances
+      InstanceIds:
+        - "{{ InstanceId }}"
+      PropertySelector: "$.Reservations[0].Instances[0].State.Name"
+      DesiredValues:
+        - "running"

@@ -1,0 +1,149 @@
+{
+    "Comment": "Auto-remediation workflow: dev auto, staging notify+wait 30m, prod manual approval; then start instance, validate, alert on failure.",
+    "StartAt": "EnvironmentCheck",
+    "States": {
+        "EnvironmentCheck": {
+            "Type": "Choice",
+            "Choices": [
+                {
+                    "Variable": "$.environment",
+                    "StringEquals": "prod",
+                    "Next": "ProdManualApproval"
+                },
+                {
+                    "Variable": "$.environment",
+                    "StringEquals": "staging",
+                    "Next": "StagingNotify"
+                }
+            ],
+            "Default": "StartAutomation"
+        },
+        "StagingNotify": {
+            "Type": "Task",
+            "Resource": "arn:aws:states:::aws-sdk:sns:publish",
+            "Parameters": {
+                "TopicArn.$": "$.snsTopicArn",
+                "Subject": "STAGING Remediation Notice (Auto-Approve in 30 minutes)",
+                "Message.$": "States.Format('STAGING remediation notice: instance {} will be remediated automatically in 30 minutes unless someone intervenes. Actor: {}', $.instanceId, $.actor)"
+            },
+            "Next": "StagingWait30Min"
+        },
+        "StagingWait30Min": {
+            "Type": "Wait",
+            "Seconds": 1800,
+            "Next": "StartAutomation"
+        },
+        "ProdManualApproval": {
+            "Type": "Task",
+            "Resource": "arn:aws:states:::sns:publish.waitForTaskToken",
+            "Parameters": {
+                "TopicArn.$": "$.snsTopicArn",
+                "Message.$": "States.Format('PROD remediation approval required. Instance: {} | Actor: {} | Token: {}', $.instanceId, $.actor, $$.Task.Token)"
+            },
+            "TimeoutSeconds": 3600,
+            "Next": "StartAutomation"
+        },
+        "StartAutomation": {
+            "Type": "Task",
+            "Resource": "arn:aws:states:::aws-sdk:ssm:startAutomationExecution",
+            "Parameters": {
+                "DocumentName.$": "$.ssmDocumentName",
+                "Parameters": {
+                    "InstanceId.$": "States.Array($.instanceId)",
+                    "AutomationAssumeRole.$": "States.Array($.ssmAutomationRoleArn)"
+                }
+            },
+            "ResultPath": "$.startResult",
+            "Next": "WaitBeforePoll"
+        },
+        "WaitBeforePoll": {
+            "Type": "Wait",
+            "Seconds": 10,
+            "Next": "DescribeAutomation"
+        },
+        "DescribeAutomation": {
+            "Type": "Task",
+            "Resource": "arn:aws:states:::aws-sdk:ssm:describeAutomationExecution",
+            "Parameters": {
+                "AutomationExecutionId.$": "$.startResult.AutomationExecutionId"
+            },
+            "ResultPath": "$.describeResult",
+            "Next": "CheckStatus"
+        },
+        "CheckStatus": {
+            "Type": "Choice",
+            "Choices": [
+                {
+                    "Variable": "$.describeResult.AutomationExecution.AutomationExecutionStatus",
+                    "StringEquals": "Success",
+                    "Next": "Success"
+                },
+                {
+                    "Variable": "$.describeResult.AutomationExecution.AutomationExecutionStatus",
+                    "StringEquals": "InProgress",
+                    "Next": "WaitBeforePoll"
+                },
+                {
+                    "Variable": "$.describeResult.AutomationExecution.AutomationExecutionStatus",
+                    "StringEquals": "Pending",
+                    "Next": "WaitBeforePoll"
+                }
+            ],
+            "Default": "FailurePath"
+        },
+        "FailurePath": {
+            "Type": "Parallel",
+            "Branches": [
+                {
+                    "StartAt": "TagNeedsInvestigation",
+                    "States": {
+                        "TagNeedsInvestigation": {
+                            "Type": "Task",
+                            "Resource": "arn:aws:states:::aws-sdk:ec2:createTags",
+                            "Parameters": {
+                                "Resources.$": "States.Array($.instanceId)",
+                                "Tags": [
+                                    {
+                                        "Key": "needs-investigation",
+                                        "Value": "true"
+                                    },
+                                    {
+                                        "Key": "incident-source",
+                                        "Value": "auto-remediation"
+                                    },
+                                    {
+                                        "Key": "environment",
+                                        "Value.$": "$.environment"
+                                    }
+                                ]
+                            },
+                            "End": true
+                        }
+                    }
+                },
+                {
+                    "StartAt": "PublishSNS",
+                    "States": {
+                        "PublishSNS": {
+                            "Type": "Task",
+                            "Resource": "arn:aws:states:::aws-sdk:sns:publish",
+                            "Parameters": {
+                                "TopicArn.$": "$.snsTopicArn",
+                                "Subject": "Auto-Remediation Failed",
+                                "Message.$": "States.Format('Auto-remediation failed for instance {} in env {}. Status: {}', $.instanceId, $.environment, $.describeResult.AutomationExecution.AutomationExecutionStatus)"
+                            },
+                            "End": true
+                        }
+                    }
+                }
+            ],
+            "Next": "Fail"
+        },
+        "Fail": {
+            "Type": "Fail"
+        },
+        "Success": {
+            "Type": "Succeed"
+        }
+    }
+}

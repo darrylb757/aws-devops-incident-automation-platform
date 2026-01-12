@@ -3,8 +3,12 @@ locals {
     Project     = "project1"
     Environment = var.environment
     Owner       = "Darryl Brown"
+
+    # DEV allow-list tag for auto-remediation
+    Remediation = "enabled"
   }
 }
+
 
 ########################################
 # VPC

@@ -127,4 +127,13 @@ variable "project" {
   type        = string
 }
 
+variable "project_name" {
+  type    = string
+  default = "self-healing-platform"
+}
+
+variable "sns_topic_arn" {
+  description = "SNS topic ARN used for incident notifications (can feed Slack Lambda subscriber)."
+  type        = string
+}
 
